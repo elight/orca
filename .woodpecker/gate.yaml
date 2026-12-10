@@ -1,0 +1,29 @@
+# The merge gate for this fork, run by the house Woodpecker server on llmbox
+# (elight/llmbox ADR-222). No webhook: an in-box poller notices branch heads
+# moving and triggers builds, so they arrive as `manual` events — hence
+# `manual` in `when:`. Poller registration is one env file:
+# elight/llmbox services/ci/watch/orca.env
+#
+# FORK RULE (t_aadcebe0): judge OUR branch, stay cheap, never red on inherited
+# upstream debt. Measured 2026-12-10 in the gate's own image (node:24):
+#   pnpm install --frozen-lockfile --ignore-scripts -> clean, 36s
+#   oxlint code-quality native leg -> 0 warnings, 0 errors on 29495 files, 22s
+# GREEN today: full check, no ratchet needed. --ignore-scripts is load-bearing
+# for this box (electron binaries and native builds are not this lane's job)
+# and the measured leg needs nothing from scripts. The repo's full quality
+# chain (Biome, eslint plugin configs, 33 test lanes, mobile, release builds)
+# stays upstream's per-PR CI — out of scope for a shared fast lane.
+
+when:
+  event: [push, pull_request, manual]
+
+labels:
+  role: fast
+
+steps:
+  - name: gate
+    image: node:24
+    commands:
+      - "corepack enable"
+      - "pnpm install --frozen-lockfile --ignore-scripts"
+      - "pnpm exec oxlint --config config/oxlint-code-quality-native-plugins.json src config tests mobile --deny-warnings"
